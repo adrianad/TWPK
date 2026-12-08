@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPQR Team Fight Simulator</title>
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arena scoreboard, direct and sporty but exact
+   IDEA: a stadium scoreboard with a tug-of-war rope between the two teams
+   PICTURE: giant live totals with a split bar, plus a sweep chart of points vs multiplier
+   COLOUR and TYPE: white ground, vermilion team A, teal team B, black ink; Barlow Condensed figures, Barlow text
+   LAYOUT: scoreboard, controls, sweep chart, attack plan, per-player tables */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101314);--ink:light-dark(#111,#eef1f1);--mute:light-dark(#5d6466,#9aa3a5);--line:light-dark(#e3e6e7,#262c2e);--card:light-dark(#f4f6f6,#181d1f);--a:#e8452c;--b:light-dark(#0b8a8c,#22b5b7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band+.band{padding-top:0}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.board{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:end}
+.side .lab{font-weight:600;font-size:15px;color:var(--mute)}
+.side .num{font:700 clamp(56px,11vw,120px)/0.95 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.side.a .num{color:var(--a)}.side.b .num{color:var(--b)}.side.b{text-align:right}
+.vs{font:700 22px "Barlow Condensed";color:var(--mute);padding-bottom:18px}
+.rope{display:flex;height:22px;border-radius:11px;overflow:hidden;margin:14px 0 8px;background:var(--line)}
+.rope i{display:block;height:100%;transition:width .35s}.rope .ra{background:var(--a)}.rope .rb{background:var(--b)}
+.verdict{font:600 20px/1.3 Barlow;margin:6px 0 0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px;color:var(--mute);font-size:15px}.stats div:last-child{text-align:right}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.box{background:var(--card);border-radius:14px;padding:16px}
+.box label{display:block;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;height:44px;accent-color:var(--ink)}
+.box.a input[type=range]{accent-color:var(--a)}.box.b input[type=range]{accent-color:var(--b)}
+input[type=number],select,textarea{font:16px Barlow;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+input[type=number]{width:84px;text-align:right}select{max-width:100%}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:6px}.legend b{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}th:first-child,td:first-child{text-align:left}
+td.hits{text-align:left;white-space:normal}
+td .bar{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px}
+.chip{display:inline-block;font-size:13px;padding:1px 7px;margin:2px 3px 2px 0;border-radius:10px;background:var(--card);white-space:nowrap}
+.chip small{color:var(--mute);margin-left:3px}
+.rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 18px}
+.rounds div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px}
+.rounds b{display:block;font-size:15px}
+.tg{display:flex!important;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tg input{width:22px;height:22px;accent-color:var(--ink)}
+.det.off{opacity:.45}
+.pw{width:84px;min-height:36px;text-align:right;font:15px Barlow;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.rm{min-height:32px;padding:0 10px;margin:0;background:transparent;color:var(--mute);border:1px solid var(--line);font-size:15px}
+.sqgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}.sq{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px}.sq b{display:block;font-size:16px}.sq p{margin:6px 0 0}
+.sqsz{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}.sqsz input{width:70px}#safe tr.best td{font-weight:600}#safe tr.cur td:first-child{text-decoration:underline}#safe td:first-child{white-space:normal}
+button:disabled{opacity:.4;cursor:default}.rounds.wide{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.grp{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}.grp li{padding:2px 0}.grp li b{display:inline-block;min-width:3em;font-size:14px}
+.planhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.planhead h2{margin:0}
+.scroll{overflow-x:auto}
+details{margin-top:8px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
+button{font:600 16px Barlow;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;margin-top:8px}
+@media(max-width:600px){.vs{display:none}.board{grid-template-columns:1fr 1fr}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.rope i{transition:none}}
+</style></head><body>
+<div class="band">
+  <h1>SPQR team fight simulator</h1>
+  <p class="sub">Team A is SPQR, Team B is the enemy. Effective power = base power × multiplier, minus any bad-build penalty on Team A. Each player has a set number of fights and never picks one they would lose. Both teams play the plan that scores the most points, including when to trigger resets, and Team A can be limited to a number of logins. A team resets once all but the last few members are beaten. Beating rank 1 scores 50, rank 2 scores 49, and so on.</p>
+  <div class="board">
+    <div class="side a"><div class="lab" id="labA">Team A points</div><div class="num" id="pa">0</div></div>
+    <div class="vs">vs</div>
+    <div class="side b"><div class="lab" id="labB">Team B points</div><div class="num" id="pb">0</div></div>
+  </div>
+  <div class="rope"><i class="ra" id="ra"></i><i class="rb" id="rb"></i></div>
+  <p class="verdict" id="verdict"></p>
+  <p class="hint" id="note"></p>
+  <div class="stats"><div id="sa"></div><div id="sb"></div></div>
+  <div class="rndonly" hidden><h2 style="margin-top:22px">How safe is each rule?</h2><div class="scroll"><table id="safe"></table></div><button id="usebest" type="button">Use the safest rule</button></div>
+</div>
+<div class="band">
+  <div class="ctrl">
+    <div class="box a"><label for="ma">Team A multiplier</label><div class="row"><input type="range" id="ma" min="1" max="100" value="12"><input type="number" id="man" min="1" max="100" value="12" aria-label="Team A multiplier value"></div>
+      <label for="ba" style="margin-top:10px">Team A points bonus (%)</label><div class="row"><input type="range" id="ba" min="0" max="40" value="0"><input type="number" id="ban" min="0" max="40" value="0" aria-label="Team A points bonus"></div></div>
+    <div class="box b"><label for="mb">Team B multiplier</label><div class="row"><input type="range" id="mb" min="1" max="100" value="100"><input type="number" id="mbn" min="1" max="100" value="100" aria-label="Team B multiplier value"></div>
+      <label for="bb" style="margin-top:10px">Team B points bonus (%)</label><div class="row"><input type="range" id="bb" min="0" max="40" value="0"><input type="number" id="bbn" min="0" max="40" value="0" aria-label="Team B points bonus"></div></div>
+    <div class="box a"><label for="pen">Team A bad-build penalty (%)</label><div class="row"><input type="range" id="pen" min="0" max="50" value="0"><input type="number" id="penn" min="0" max="50" value="0" aria-label="Penalty percent"></div><p class="hint">Cuts every Team A player's power by this much, when attacking and when defending.</p></div>
+    <div class="box rbox"><label class="tg"><input type="checkbox" id="rnd"> Random upsets from builds</label>
+      <div class="rndonly" hidden><label for="up">Upset range (%)</label><div class="row"><input type="range" id="up" min="5" max="100" value="20"><input type="number" id="upn" min="5" max="100" value="20" aria-label="Upset range"></div>
+      <p class="hint">Being this much stronger wins 9 fights in 10. Equal power is a coin flip.</p>
+      <label for="thr" style="margin-top:8px">Team A only takes fights it wins at least (%)</label><div class="row"><input type="range" id="thr" min="50" max="95" step="5" value="80"><input type="number" id="thrn" min="50" max="95" step="5" value="80" aria-label="Minimum win chance"></div></div>
+      <p class="hint" id="rhint">Off: the higher number always wins.</p></div>
+    <div class="box a det"><label for="lg">Team A logins in 24 hours</label><select id="lg"><option value="0">Unlimited</option><option value="1">1 login</option><option value="2">2 logins</option><option value="3">3 logins</option><option value="4">4 logins</option><option value="5">5 logins</option><option value="6">6 logins</option></select><p class="hint">Team default. One login covers one round and can hold several fights; a reset ends it. Set single players in the Team A table below.</p>
+      <label for="mf" style="margin-top:10px">Fights per login, at least</label><select id="mf"><option value="1">1 (any)</option><option value="2">2</option><option value="3">3</option></select></div>
+    <div class="box"><label for="tk">Fights per player</label><input type="number" id="tk" min="1" max="20" value="5"><label for="kp" style="margin-top:10px">Reset when this many are left</label><input type="number" id="kp" min="1" max="40" value="5"></div>
+    <div class="box det"><label for="tie">Equal power</label><select id="tie"><option value="0">Attacker loses (needs strictly higher)</option><option value="1">Attacker wins</option></select></div>
+  </div>
+</div>
+<div class="band">
+  <h2>Points as Team A's multiplier changes</h2>
+  <div class="legend"><span><b style="background:var(--a)"></b><span id="lgA">Team A points</span></span><span><b style="background:var(--b)"></b><span id="lgBB">Team B points</span></span><span id="lgB"></span></div>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Team points versus Team A multiplier"></svg></div>
+  <p class="hint" id="cap">Dashed line marks the current Team A multiplier.</p>
+</div>
+<div class="band">
+  <div class="planhead"><h2 id="ptitle">Best attack plan</h2><select id="who" aria-label="Show plan for"><option value="A">Team A attacking</option><option value="B">Team B attacking</option></select><select id="view" aria-label="Plan view"><option value="round">By round (who logs in)</option><option value="player">By player</option><option value="squad">By squad</option></select><label class="sqsz" hidden>Max squad size <input type="number" id="sqmax" min="1" max="20" value="6"></label></div>
+  <p class="hint" id="psum" style="margin:0 0 12px"></p>
+  <div class="rounds" id="rounds"></div>
+  <div class="scroll" id="planwrap"><table id="plan"></table></div>
+  <div id="squads" hidden></div>
+</div>
+<div class="band">
+  <div class="tables">
+    <div><h2>Team A players</h2><div class="scroll"><table id="ta"></table></div><button type="button" id="addA" class="ghost">Add Team A player</button></div>
+    <div><h2>Team B players</h2><div class="scroll"><table id="tb"></table></div><button type="button" id="addB" class="ghost">Add Team B player</button></div>
+  </div>
+  <p class="hint">Type a new base power into any row and press Enter or Tab. Players are re-ranked by power after each change, and your numbers are remembered in this browser.</p>
+  <div class="row" style="flex-wrap:wrap"><button type="button" id="reset" class="ghost">Reset to the original numbers</button><button type="button" id="copy" class="ghost">Copy data</button><span class="hint" id="emsg" role="status"></span></div>
+  <details><summary>Paste your own two columns</summary>
+    <p class="hint">Two tab-separated columns, comma or dot decimals, one player per line. Leave a cell empty if one team has fewer players.</p>
+    <textarea id="data" spellcheck="false"></textarea>
+    <button id="apply" type="button">Use this data</button> <span class="hint" id="msg"></span>
+  </details>
+</div>
+<script>
+{
+const RAW=`36,9	436
+57,3	36,1
+33600	4,96
+962	58,5
+244	2,27
+201	2,22
+133	23,3
+84,6	16,3
+78,8	11,7
+64,9	7,38
+60,5	6,58
+55,3	8,19
+51,3	5,37
+48,1	4,04
+47,9	2,44
+45,5	2,25
+39,4	1,7
+37,5	1,57
+37,1	2,47
+35,9	2,24
+35,9	1,6
+34,1	1,58
+24,8	1,53
+24,6	1,48
+23,7	1,44
+23,4	1,43
+21,7	1,42
+20,7	1,29
+20,3	1,25
+16	1,13
+14,8	1,12
+14,7	1,04
+14,3	0,831
+12,8	0,811
+10,7	0,793
+6,57	0,678
+4,74	0,649
+4,47	0,637
+3,93	0,558
+2,18	0,257
+1,61	0,234
+1,56	0,233
+1,37	0,219
+75,6	0,149
+67,3	0,142
+52,4	0,0994
+38	0,0858
+25,3	0,054
+20,6	0,0354
+20	`;
+const $=id=>document.getElementById(id);
+let A=[],B=[];
+function parse(txt){const a=[],b=[];for(const line of txt.split(/\r?\n/)){if(!line.trim())continue;const c=line.split(/\t|;/);const x=parseFloat((c[0]||'').trim().replace(',','.')),y=parseFloat((c[1]||'').trim().replace(',','.'));if(!isNaN(x))a.push(x);if(!isNaN(y))b.push(y)}return[a.sort((p,q)=>q-p),b.sort((p,q)=>q-p)]}
+/* Exact optimum without login limits. c[i] = times target i is beaten. With K full rounds (resets) and a final partial round:
+   c[i] <= K+1, total in [need*K, need*K+need-1], sum(min(c,K)) >= need*K, and Hall: prefix sums <= fights of attackers who can beat target i.
+   DP over targets with state (kills so far, missed slots in full rounds). */
+const beatsF=tie=>tie?(x,y)=>x-y>=-1e-9:(x,y)=>x-y>1e-9;
+function cntOf(a,d,tie){const b=beatsF(tie);return d.map(p=>{let k=0;while(k<a.length&&b(a[k],p))k++;return k})}
+function dpK(cap,single,w,K,need,kp,wantBack){
+  const n=cap.length,tot=n?cap[n-1]:0,D=kp*K,W=D+1,size=(tot+1)*W;
+  let val=new Int32Array(size).fill(-1);val[0]=0;const back=wantBack?new Uint8Array(n*size):null;
+  for(let i=0;i<n;i++){
+    const nv=new Int32Array(size).fill(-1),ci=cap[i],wi=w[i],top=single[i];
+    for(let s=0;s<=ci;s++)for(let dd=0;dd<W;dd++){
+      const v=val[s*W+dd];if(v<0)continue;
+      for(let c=0;c<=top;c++){const s2=s+c;if(s2>ci)break;const d2=dd+(K>c?K-c:0);if(d2>D)continue;
+        const idx=s2*W+d2,v2=v+wi*c;if(v2>nv[idx]){nv[idx]=v2;if(back)back[i*size+idx]=c}}
+    }
+    val=nv;
+  }
+  let bi=-1,bv=-1;
+  for(let s=need*K;s<=Math.min(tot,need*K+need-1);s++)for(let dd=0;dd<W;dd++){const v=val[s*W+dd];if(v>bv){bv=v;bi=s*W+dd}}
+  if(bi<0)return null;
+  const c=new Array(n).fill(0);
+  if(back){let s=Math.floor(bi/W),dd=bi%W;for(let i=n-1;i>=0;i--){const x=back[i*size+s*W+dd];c[i]=x;s-=x;dd-=(K>x?K-x:0)}}
+  return{v:bv,c};
+}
+function solve(a,d,T,keep,tie,wantPlan){
+  const n=d.length,need=Math.max(1,n-keep),kp=n-need,cnt=cntOf(a,d,tie),cap=cnt.map(k=>k*T),tot=n?cap[n-1]:0,w=d.map((_,i)=>Math.max(1,50-i));
+  let best={v:0,c:new Array(n).fill(0),K:0};
+  for(let K=0;K<=Math.floor(tot/need);K++){const r=dpK(cap,cap.map(()=>K+1),w,K,need,kp,wantPlan);if(r&&r.v>best.v)best={v:r.v,c:r.c,K}}
+  best.need=need;return best;
+}
+/* Upper bound per K. Lj[j] = most rounds attacker j can join (already reduced for the fights-per-login minimum). */
+function boundsL(a,d,T,keep,Lj,tie){
+  const n=d.length,need=Math.max(1,n-keep),kp=n-need,cnt=cntOf(a,d,tie),w=d.map((_,i)=>Math.max(1,50-i));
+  const f=a.map((_,j)=>{let i=0;while(i<n&&cnt[i]<=j)i++;return i});
+  const capL=d.map((_,i)=>f.reduce((s,fj,j)=>s+Math.min(T,Lj[j]*Math.max(0,i+1-fj)),0));
+  const sl=cnt.map(k=>{let s=0;for(let j=0;j<k;j++)s+=Math.min(T,Lj[j]);return s});
+  const tot=T*(n?cnt[n-1]:0),out=[];
+  for(let K=0;K<=Math.floor(tot/need);K++){const r=dpK(capL,sl.map(x=>Math.min(K+1,x)),w,K,need,kp,false);out.push(r?r.v:-1)}
+  return out;
+}
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* Local search over how many fights each attacker brings to each round (= login). Score = 1000 x points - logins, so ties go to fewer logins.
+   A round's best result given those fights is a simple greedy: strongest targets first. */
+function lsRun(cnt,n,m,T,Lj,minF,K,pg,need,iters,seed){
+  const R=K+pg,N=[],full=[];for(let k=0;k<K;k++){N.push(need);full.push(1)}if(pg){N.push(need-1);full.push(0)}
+  const mf=Math.min(minF,T),ok=v=>v===0||v>=mf;
+  const cols=Array.from({length:R},()=>new Int16Array(m)),rem=N.slice(),nAct=new Int8Array(m);
+  for(let j=0;j<m;j++){const p=Math.max(1,Math.min(Lj[j],R,Math.floor(T/mf)));const used=[];
+    for(let q=0;q<p;q++){const sz=Math.floor(T/p)+(q<T%p?1:0);let bk=-1;for(let k=0;k<R;k++){if(used.includes(k))continue;if(bk<0||rem[k]>rem[bk])bk=k}
+      cols[bk][j]+=sz;rem[bk]-=sz;used.push(bk)}nAct[j]=p}
+  const pre=new Int32Array(m+1);
+  const sc=k=>{const c=cols[k];let on=0;for(let j=0;j<m;j++){pre[j+1]=pre[j]+c[j];if(c[j])on++}let took=0,v=0;const Nk=N[k];
+    for(let i=0;i<n&&took<Nk;i++)if(took<pre[cnt[i]]){took++;v+=i<49?50-i:1}
+    return 1000*v-on-(full[k]&&took<Nk?1e8*(Nk-took):0)};
+  const S=[];let cur=0;for(let k=0;k<R;k++){S.push(sc(k));cur+=S[k]}
+  const rand=rng(seed),act=[],act2=[];
+  const tryMove=(k,k2,apply,undo)=>{apply();const s1=sc(k),s2=sc(k2),d=s1+s2-S[k]-S[k2];if(d>=0){S[k]=s1;S[k2]=s2;cur+=d;return true}undo();return false};
+  for(let it=0;it<iters&&R>1;it++){
+    const j=Math.floor(rand()*m);act.length=0;for(let k=0;k<R;k++)if(cols[k][j]>0)act.push(k);if(!act.length)continue;
+    const k=act[Math.floor(rand()*act.length)],u=rand();
+    if(u<0.6){
+      let k2=Math.floor(rand()*(R-1));if(k2>=k)k2++;
+      if(u<0.15){const x=cols[k][j],na=nAct[j]-1+(cols[k2][j]>0?0:1);if(na>Lj[j])continue;
+        if(tryMove(k,k2,()=>{cols[k][j]=0;cols[k2][j]+=x},()=>{cols[k][j]=x;cols[k2][j]-=x}))nAct[j]=na}
+      else if(u<0.3){const j2=Math.floor(rand()*m);if(j2===j)continue;act2.length=0;for(let q=0;q<R;q++)if(q!==k&&cols[q][j2]>0)act2.push(q);if(!act2.length)continue;
+        const k3=act2[Math.floor(rand()*act2.length)],x=cols[k][j],y=cols[k3][j2];
+        const na=nAct[j]-1+(cols[k3][j]>0?0:1),nb=nAct[j2]-1+(cols[k][j2]>0?0:1);if(na>Lj[j]||nb>Lj[j2])continue;
+        if(tryMove(k,k3,()=>{cols[k][j]-=x;cols[k3][j]+=x;cols[k3][j2]-=y;cols[k][j2]+=y},()=>{cols[k][j]+=x;cols[k3][j]-=x;cols[k3][j2]+=y;cols[k][j2]-=y})){nAct[j]=na;nAct[j2]=nb}}
+      else{const x=1+Math.floor(rand()*cols[k][j]);if(!ok(cols[k][j]-x)||!ok(cols[k2][j]+x))continue;
+        const na=nAct[j]-(cols[k][j]===x?1:0)+(cols[k2][j]>0?0:1);if(na>Lj[j])continue;
+        if(tryMove(k,k2,()=>{cols[k][j]-=x;cols[k2][j]+=x},()=>{cols[k][j]+=x;cols[k2][j]-=x}))nAct[j]=na}
+    }else{
+      const j2=Math.floor(rand()*m);if(j2===j)continue;act2.length=0;for(let q=0;q<R;q++)if(q!==k&&cols[q][j2]>0)act2.push(q);if(!act2.length)continue;
+      const k2=act2[Math.floor(rand()*act2.length)];
+      if(!ok(cols[k][j]-1)||!ok(cols[k2][j]+1)||!ok(cols[k2][j2]-1)||!ok(cols[k][j2]+1))continue;
+      const na=nAct[j]-(cols[k][j]===1?1:0)+(cols[k2][j]>0?0:1),nb=nAct[j2]-(cols[k2][j2]===1?1:0)+(cols[k][j2]>0?0:1);if(na>Lj[j]||nb>Lj[j2])continue;
+      if(tryMove(k,k2,()=>{cols[k][j]--;cols[k2][j]++;cols[k2][j2]--;cols[k][j2]++},()=>{cols[k][j]++;cols[k2][j]--;cols[k2][j2]++;cols[k][j2]--})){nAct[j]=na;nAct[j2]=nb}
+    }
+  }
+  const bad=S.some(x=>x<-1e7);
+  return{v:bad?-1:Math.round(cur/1000+0.4999),logins:Array.from(nAct).reduce((s,x)=>s+x,0),cols,K,R,N};
+}
+/* Turn fights-per-round into named fights, strongest targets first, strongest attacker with fights left in that round. */
+function fromCols(a,d,cnt,res,T){
+  const n=d.length,m=a.length,rounds=[],hits=a.map(()=>[]),pts=a.map(()=>0);
+  res.cols.forEach((col,k)=>{const c=Array.from(col),rd=[];
+    for(let i=0;i<n&&rd.length<res.N[k];i++){let j=-1;for(let q=0;q<cnt[i];q++)if(c[q]>0){j=q;break}if(j<0)continue;
+      c[j]--;rd.push(i);hits[j].push([i,k]);pts[j]+=Math.max(1,50-i)}
+    rounds.push(rd)});
+  const kills=rounds.reduce((s,r)=>s+r.length,0);
+  return{v:pts.reduce((s,x)=>s+x,0),K:res.K,rounds,hits,pts,kills,left:m*T-kills};
+}
+/* Unlimited plan from the exact DP. */
+function plan(a,d,T,keep,tie){
+  const r=solve(a,d,T,keep,tie,true),{c,K,need}=r,n=d.length,beats=beatsF(tie);
+  const full=c.map(x=>Math.min(x,K)),part=c.map((x,i)=>x-full[i]);
+  let E=full.reduce((s,v)=>s+v,0)-need*K;
+  for(let i=n-1;i>=0&&E>0;i--)if(c[i]>=1&&c[i]<=K){full[i]--;part[i]=1;E--}
+  const skip=Array.from({length:K},()=>new Set());let t=0;
+  for(let i=0;i<n;i++)for(let j=0;j<K-full[i];j++){skip[t%K].add(i);t++}
+  const rounds=[];for(let k=0;k<K;k++)rounds.push(d.map((_,i)=>i).filter(i=>!skip[k].has(i)));
+  const last=d.map((_,i)=>i).filter(i=>part[i]);if(last.length)rounds.push(last);
+  const tk=a.map(()=>T),hits=a.map(()=>[]),pts=a.map(()=>0);
+  for(let i=0;i<n;i++)rounds.forEach((rd,k)=>{if(!rd.includes(i))return;let j=-1;for(let q=0;q<a.length;q++)if(tk[q]>0){if(beats(a[q],d[i]))j=q;break}
+    if(j<0)return;tk[j]--;hits[j].push([i,k]);pts[j]+=Math.max(1,50-i)});
+  return{v:r.v,K,rounds,hits,pts,left:tk.reduce((s,v)=>s+v,0),kills:rounds.reduce((s,x)=>s+x.length,0)};
+}
+const loginsUsed=p=>p.hits.reduce((s,h)=>s+new Set(h.map(x=>x[1])).size,0);
+/* Best plan with per-player login limits (0 = unlimited) and a minimum number of fights per login.
+   Every login is one round; a reset ends it. Ties are broken toward fewer logins. */
+function planL(a,d,T,keep,tie,Ls,minF,quick){
+  const free=solve(a,d,T,keep,tie,false).v,n=d.length,m=a.length,need=Math.max(1,n-keep),cnt=cntOf(a,d,tie);
+  const unl=Ls.every(x=>!x)&&minF<=1;
+  if(quick&&unl)return{v:free};
+  const mf=Math.min(minF,T),Lj=Ls.map(x=>Math.max(1,Math.min(x||99,Math.floor(T/mf))));
+  const bnd=boundsL(a,d,T,keep,Lj,tie),order=bnd.map((v,K)=>[v,K]).filter(x=>x[0]>=0).sort((x,y)=>y[0]-x[0]);
+  const ub=Math.min(free,Math.max(0,...bnd));
+  let best=null;const iters=quick?12000:40000,seeds=quick?1:3;
+  for(const [b,K] of order){
+    if(best&&b<best.v)break;
+    if(best&&b===best.v&&quick)break;
+    for(const pg of [1,0]){if(K+pg===0)continue;
+      for(let s=0;s<seeds;s++){const r=lsRun(cnt,n,m,T,Lj.map(x=>Math.min(x,K+pg)),mf,K,pg,need,iters,1+s+7*K+3*pg);
+        if(r.v>=0&&(!best||r.v>best.v||(r.v===best.v&&r.logins<best.logins)))best=r}}
+  }
+  if(quick)return{v:best?best.v:0};
+  if(!best||(unl&&best.v<free)){const p=plan(a,d,T,keep,tie);p.free=free;p.ub=free;p.proven=true;p.ungrouped=true;return p}
+  const p=fromCols(a,d,cnt,best,T);p.free=free;p.ub=ub;p.proven=p.v>=ub;return p;
+}
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---- Random upsets ----
+   Win chance = 1 / (1 + (defender/attacker)^s). s is set so an attacker (1+up) times as strong wins 90% of fights.
+   A team only takes fights it wins at least thr of the time, i.e. attacker > defender x M with M = (thr/(1-thr))^(1/s).
+   Starting plan = the exact plan under that rule; a lost fight leaves the target standing and the next suitable player tries. */
+const winP=(x,y,s)=>y<=0?1:x<=0?0:1/(1+Math.pow(y/x,s));
+function simTeam(a,d,T,keep,s,thr,runs,seed0,track){
+  const n=d.length,m=a.length,need=Math.max(1,n-keep),M=Math.pow(thr/(1-thr),1/s),dm=d.map(v=>v*M);
+  const pl=plan(a,dm,T,keep,false),cnt=cntOf(a,dm,false),w=d.map((_,i)=>Math.max(1,50-i));
+  const P=new Float64Array(m*n);for(let j=0;j<m;j++)for(let i=0;i<n;i++)P[j*n+i]=winP(a[j],d[i],s);
+  const orders=pl.rounds.map(rd=>{const set=new Set(rd);return rd.slice().sort((x,y)=>x-y).concat(d.map((_,i)=>i).filter(i=>!set.has(i)))});
+  const allOrd=d.map((_,i)=>i),out=new Float64Array(runs),wins=new Float64Array(m),pts=new Float64Array(m),tk=new Int8Array(m),beaten=new Uint8Array(n);
+  let resets=0;
+  for(let r=0;r<runs;r++){
+    const rand=rng(seed0+r*7919);tk.fill(T);beaten.fill(0);let round=0,kills=0,tot=0;
+    for(;;){
+      const ord=round<orders.length?orders[round]:allOrd;let ti=-1,tj=-1;
+      for(const i of ord){if(beaten[i])continue;for(let j=cnt[i]-1;j>=0;j--)if(tk[j]>0){tj=j;break}if(tj>=0){ti=i;break}}
+      if(ti<0)break;
+      tk[tj]--;
+      if(rand()<P[tj*n+ti]){beaten[ti]=1;kills++;tot+=w[ti];if(track){wins[tj]++;pts[tj]+=w[ti]}
+        if(kills>=need){round++;resets++;kills=0;beaten.fill(0)}}
+    }
+    out[r]=tot;
+  }
+  if(track)for(let j=0;j<m;j++){wins[j]/=runs;pts[j]/=runs}
+  return{runs:out,plan:pl,wins,pts,resets:resets/runs,M};
+}
+const pct=(arr,q)=>{const s=Array.from(arr).sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.round(q*(s.length-1))))]};
+const mean=arr=>arr.reduce((s,x)=>s+x,0)/(arr.length||1);
+const winRate=(ra,rb)=>{let w=0;for(let i=0;i<ra.length;i++)w+=ra[i]>rb[i]?1:ra[i]===rb[i]?0.5:0;return w/ra.length};
+const THRS=[0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95];
+const RUNS=400;
+function bestB(eB,eA,o,s,runs){let best=null;for(const t of THRS){const r=simTeam(eB,eA,o.T,o.keep,s,t,runs,5000,false);const v=mean(r.runs);if(!best||v>best.v)best={t,v}}return best.t}
+function opts(){return{ma:+$('ma').value,mb:+$('mb').value,pen:+$('pen').value/100,T:Math.max(1,Math.min(20,+$('tk').value||5)),keep:Math.max(0,+$('kp').value||0),tie:$('tie').value==='1',L:+$('lg').value,minF:+$('mf').value,
+  rnd:$('rnd').checked,ba:(+$('ba').value||0)/100,bb:(+$('bb').value||0)/100,up:Math.max(1,+$('up').value||20)/100,thr:(+$('thr').value||80)/100}}
+const eff=(arr,m)=>arr.map(x=>x*m);
+let last=null,LA=[];   // LA[j]: '' = team default, '0' = unlimited, '1'..'6'
+const limits=o=>A.map((_,j)=>LA[j]===''||LA[j]===undefined?o.L:+LA[j]);
+const lname=v=>v?`${v} login${v===1?'':'s'}`:'unlimited';
+const statsOf=p=>({wins:p.hits.map(h=>h.length),pts:p.pts,logins:p.hits.map(h=>new Set(h.map(x=>x[1])).size)});
+function table(el,letter,base,ef,st,col,withLimit,avg,f){
+  const max=Math.max(1,...st.pts),f1=x=>avg?x.toFixed(1):x;
+  const sel=j=>{const v=LA[j]??'';return `<select data-j="${j}" aria-label="Max logins for A${j+1}" style="min-height:36px;padding:4px 6px"><option value=""${v===''?' selected':''}>Team default</option>${[1,2,3,4,5,6].map(x=>`<option value="${x}"${v===String(x)?' selected':''}>${x}</option>`).join('')}<option value="0"${v==='0'?' selected':''}>Unlimited</option></select>`};
+  el.innerHTML='<thead><tr><th>Player</th><th>Base power</th><th>Effective</th>'+(withLimit?'<th>Max logins</th><th>Logins used</th>':'')+`<th>${avg?'Avg wins':'Wins'}</th><th>${avg?'Avg points':'Points'}</th><th></th></tr></thead><tbody>`+
+  base.map((x,i)=>`<tr><td>${letter}${i+1}</td><td><input class="pw" data-t="${letter}" data-j="${i}" type="text" inputmode="decimal" value="${esc(String(x))}" aria-label="Base power of ${letter}${i+1}"></td><td>${fmt(ef[i])}</td>${withLimit?`<td>${sel(i)}</td><td>${st.logins[i]}</td>`:''}<td>${f1(st.wins[i])}</td><td><span class="bar" style="width:${Math.round(40*st.pts[i]/max)}px;background:${col}"></span>${fmt(st.pts[i]*f)}</td><td><button type="button" class="rm" data-t="${letter}" data-j="${i}" aria-label="Remove ${letter}${i+1}">×</button></td></tr>`).join('')+'</tbody>';
+}
+/* Squads: same fights, regrouped. With no login rules the fights are first handed out in strength order
+   (strongest attacker takes the strongest planned targets), so each attacker gets one continuous slice of the target list.
+   A squad grows while each new member can still beat the squad's strongest target, up to the size cap,
+   so everyone in a squad can take any of its targets. */
+function squadsOf(p,a,d,reassign,maxSize){
+  const n=d.length,m=a.length;let hits=p.hits;
+  if(reassign){
+    const R=d.map(()=>[]);p.rounds.forEach((rd,k)=>rd.forEach(i=>R[i].push(k)));
+    const f=p.hits.map(h=>h.length),units=[];for(let i=0;i<n;i++)R[i].forEach(k=>units.push([i,k]));
+    hits=a.map(()=>[]);let u=0;for(let j=0;j<m;j++)for(let t=0;t<f[j]&&u<units.length;t++)hits[j].push(units[u++]);
+  }
+  const sq=[];let cur=null;
+  for(let j=0;j<m;j++){const h=hits[j];if(!h.length)continue;const lo=Math.min(...h.map(x=>x[0])),hi=Math.max(...h.map(x=>x[0]));
+    if(!cur||cur.mem.length>=maxSize||!(a[j]>d[cur.lo])){cur={mem:[],lo,hi};sq.push(cur)}
+    cur.mem.push(j);cur.hi=Math.max(cur.hi,hi);cur.lo=Math.min(cur.lo,lo)}
+  const owner=d.map(()=>new Set());
+  sq.forEach((s,g)=>{s.cnt={};s.rr={};s.fights=0;for(const j of s.mem)for(const [i,k] of hits[j]){s.cnt[i]=(s.cnt[i]||0)+1;(s.rr[i]=s.rr[i]||[]).push(k);s.fights++;owner[i].add(g)}
+    s.pts=s.mem.reduce((t,j)=>t+hits[j].reduce((x,[i])=>x+Math.max(1,50-i),0),0);
+    const weak=s.mem[s.mem.length-1];s.free=Object.keys(s.cnt).every(i=>a[weak]>d[+i]);s.weak=weak});
+  const spare=[];for(let j=0;j<m;j++)if(!hits[j].length)spare.push(j);
+  return{sq,owner,hits,spare};
+}
+function showPlan(){
+  if(!last)return;const w=$('who').value,p=w==='A'?last.pA:last.pB,me=w,op=w==='A'?'B':'A',ef=w==='A'?last.eA:last.eB,nOp=w==='A'?last.eB.length:last.eA.length;
+  const F=w==='A'?1+last.o.ba:1+last.o.bb;
+  const K=p.K,R=p.rounds.length,view=$('view').value,byRound=view==='round',bySquad=view==='squad';
+  document.querySelector('.sqsz').hidden=!bySquad;
+  const logins=p.hits.reduce((s,h)=>s+new Set(h.map(x=>x[1])).size,0);
+  const rn=last.o.rnd?` Starting plan for random fights: Team ${me} only takes fights it wins at least ${Math.round((w==='A'?last.o.thr:last.thrB)*100)}% of the time, and a lost fight is retried by the next suitable player.`:'';
+  $('psum').textContent=`${p.kills} wins over ${R} round${R===1?'':'s'} if every fight goes to plan: ${K} full round${K===1?'':'s'} that each trigger a reset of Team ${op}${R>K?', then one last partial round':''}.${last.o.rnd?'':` ${logins} logins in total, one round each.`} ${p.left} fights left unused.`+(p.ungrouped&&!last.o.rnd?' (Shown as the exact plan; it was not regrouped into fewer logins.)':'')+rn;
+  const groups=p.rounds.map((_,k)=>p.hits.map((h,j)=>[j,h.filter(x=>x[1]===k).map(x=>x[0]).sort((x,y)=>x-y)]).filter(g=>g[1].length));
+  $('rounds').innerHTML=p.rounds.map((rd,k)=>{const full=k<K,set=new Set(rd);const left=full?Array.from({length:nOp},(_,i)=>i).filter(i=>!set.has(i)).map(i=>op+(i+1)).join(', '):'';
+    const g=groups[k];
+    return `<div><b>Round ${k+1}${full?' (ends in reset)':' (final)'}</b>${rd.length} wins · ${g.length} players log in${full?'<br>leave standing: '+esc(left):''}`+
+      (byRound?`<ul class="grp">${g.map(([j,t])=>`<li><b>${me}${j+1}</b> ${t.map(i=>op+(i+1)).join(' ')}</li>`).join('')}</ul>`:'')+'</div>'}).join('');
+  $('rounds').className=byRound?'rounds wide':'rounds';
+  $('planwrap').hidden=byRound||bySquad;$('squads').hidden=!bySquad;
+  if(bySquad){
+    const o=last.o,rules=w==='A'&&!o.rnd&&(limits(o).some(x=>x)||o.minF>1);
+    const Q=squadsOf(p,ef,w==='A'?last.eB:last.eA,!rules,Math.max(1,+$('sqmax').value||6));
+    const nm=js=>js.length>2&&js[js.length-1]-js[0]===js.length-1?`${me}${js[0]+1}–${me}${js[js.length-1]+1}`:js.map(j=>me+(j+1)).join(', ');
+    $('squads').innerHTML=`<p class="hint" style="margin:0 0 10px">${Q.sq.length} squads. Each squad covers a band of Team ${op}${rules?'':', and every member can beat every target in it'}; a target hit 6× is hit once in each of 6 rounds. ${rules?'Login rules are on, so squads follow the by-round plan exactly.':'Fights are handed out in strength order, so who hits what can differ from the by-round view; totals are identical.'}</p><div class="sqgrid">`+
+      Q.sq.map((s,g)=>{const ts=Object.keys(s.cnt).map(Number).sort((x,y)=>x-y);
+        const band=ts.length>1?`${op}${ts[0]+1}–${op}${ts[ts.length-1]+1}`:`${op}${ts[0]+1}`;
+        const sh=ts.filter(i=>Q.owner[i].size>1);
+        const only=ts.filter(i=>{let k=0;for(let j=0;j<ef.length;j++)if(ef[j]>(w==='A'?last.eB:last.eA)[i])k++;return k&&ef.slice(0,k).every((_,j)=>s.mem.includes(j))});
+        return `<div class="sq"><b>Squad ${g+1} · ${nm(s.mem)}</b><span class="hint">${s.mem.length} player${s.mem.length===1?'':'s'} · ${s.fights} fights · ${fmt(s.pts*F)} points</span>
+        <p>Targets ${band}: ${ts.map(i=>`<span class="chip">${op}${i+1}<small>×${s.cnt[i]}${Q.owner[i].size>1?' · R'+s.rr[i].sort((x,y)=>x-y).map(k=>k+1).join(','):''}</small></span>`).join('')}</p>`+
+        (only.length?`<p class="hint">Only this squad can beat ${only.map(i=>op+(i+1)).join(', ')}.</p>`:'')+
+        (sh.length?`<p class="hint">Split with a neighbouring squad: ${sh.map(i=>op+(i+1)).join(', ')}. This squad takes the rounds shown (R).</p>`:'')+
+        (s.free?`<p class="hint">Every member beats every target here, so members can swap freely.</p>`:
+          `<ul class="grp">${s.mem.map(j=>{const c={};Q.hits[j].forEach(([i])=>c[i]=(c[i]||0)+1);return `<li><b>${me}${j+1}</b> ${Object.keys(c).map(Number).sort((x,y)=>x-y).map(i=>op+(i+1)+(c[i]>1?'×'+c[i]:'')).join(' ')}</li>`}).join('')}</ul><p class="hint">Weakest member ${me}${s.weak+1} cannot beat every target, so stick to these assignments.</p>`)+'</div>'}).join('')+
+      '</div>'+(Q.spare.length?`<p class="hint" style="margin-top:10px">No winnable fight: ${nm(Q.spare)}.</p>`:'');
+    return;
+  }
+  if(byRound)return;
+  $('plan').innerHTML='<thead><tr><th>Attacker</th><th>Effective</th><th>Logins</th><th>Points</th><th style="text-align:left">Fights per login (R = round)</th></tr></thead><tbody>'+
+    p.hits.map((h,j)=>{const by={};for(const [i,k] of h)(by[k]=by[k]||[]).push(i);const ks=Object.keys(by).map(Number).sort((x,y)=>x-y);
+      return `<tr><td>${me}${j+1}</td><td>${fmt(ef[j])}</td><td>${ks.length}</td><td>${fmt(p.pts[j]*F)}</td><td class="hits">${ks.length?ks.map(k=>`<span class="chip"><small>R${k+1}</small> ${by[k].sort((x,y)=>x-y).map(i=>op+(i+1)).join(' ')}</span>`).join(''):'<span class="hint">no winnable fight</span>'}</td></tr>`}).join('')+'</tbody>';
+}
+let sweep=[],tok=0;
+function setBoard(va,vb,verdict,note,sa,sb,rope){
+  $('pa').textContent=fmt(va);$('pb').textContent=fmt(vb);
+  $('ra').style.width=(100*rope)+'%';$('rb').style.width=(100*(1-rope))+'%';
+  $('verdict').textContent=verdict;$('note').textContent=note;$('sa').textContent=sa;$('sb').textContent=sb;
+}
+const bonusBits=(o,bits)=>{if(o.ba)bits.push(`A +${Math.round(o.ba*100)}% points`);if(o.bb)bits.push(`B +${Math.round(o.bb*100)}% points`);return bits};
+function run(){
+  const o=opts();
+  document.querySelectorAll('.det').forEach(x=>x.classList.toggle('off',o.rnd));document.querySelectorAll('.rndonly').forEach(x=>x.hidden=!o.rnd);
+  $('labA').textContent=o.rnd?'Team A points (median)':'Team A points';$('labB').textContent=o.rnd?'Team B points (median)':'Team B points';
+  return o.rnd?runRandom(o):runDet(o);
+}
+function runDet(o){
+  const eA=eff(A,o.ma*(1-o.pen)),eB=eff(B,o.mb),Ls=limits(o);
+  const limited=Ls.some(x=>x)||o.minF>1;
+  const pA=planL(eA,eB,o.T,o.keep,o.tie,Ls,o.minF,false),pB=plan(eB,eA,o.T,o.keep,o.tie);
+  last={pA,pB,eA,eB,o};
+  const own=LA.filter(v=>v!==''&&v!==undefined).length;
+  const fa=1+o.ba,fb=1+o.bb,va=Math.round(pA.v*fa),vb=Math.round(pB.v*fb);
+  const d=va-vb,bits=[`${o.ma}× vs ${o.mb}×`];if(o.pen)bits.push(`A penalised ${Math.round(o.pen*100)}%`);bonusBits(o,bits);
+  if(o.L)bits.push(`A players ${lname(o.L)}`);if(own)bits.push(`${own} player${own===1?'':'s'} with their own limit`);if(o.minF>1)bits.push(`at least ${o.minF} fights per login`);
+  const line=(p,n)=>`${p.kills} wins · ${p.K} resets of the other team · ${p.left} of ${n*o.T} fights unused`;
+  setBoard(va,vb,d===0?'Dead even.':`Team ${d>0?'A':'B'} wins by ${fmt(Math.abs(d))} points (${bits.join(', ')}).`,
+    !limited?'':pA.free===pA.v?'These login rules cost Team A nothing: the best plan fits within them.':
+    `These login rules cost Team A ${fmt((pA.free-pA.v)*fa)} points compared with unlimited logins. `+(pA.proven?'This plan is proven to be the best possible.':`This is the best plan found; the best possible is at most ${fmt((pA.ub-pA.v)*fa)} points higher.`),
+    line(pA,A.length),line(pB,B.length),va/((va+vb)||1));
+  table($('ta'),'A',A,eA,statsOf(pA),'var(--a)',true,false,fa);table($('tb'),'B',B,eB,statsOf(pB),'var(--b)',false,false,fb);
+  showPlan();
+  $('lgB').textContent=`Team B fixed at ${o.mb}×`+(o.pen?`, A penalty ${Math.round(o.pen*100)}%`:'')+(limited?', A login rules applied':'');
+  $('lgA').textContent='Team A points';$('lgBB').textContent='Team B points';
+  const my=++tok;sweep=[];let m=1;
+  const step=()=>{if(my!==tok)return;const t0=performance.now();
+    while(m<=100&&performance.now()-t0<30){const a=eff(A,m*(1-o.pen));sweep.push({m,a:planL(a,eB,o.T,o.keep,o.tie,Ls,o.minF,true).v*fa,b:solve(eB,a,o.T,o.keep,o.tie,false).v*fb});m++}
+    $('cap').textContent=m<=100?`Working out every multiplier… ${m-1} of 100`:'Dashed line marks the current Team A multiplier.'+(limited?' With login rules the chart uses a quicker search, so it can sit a few points below the main result.':'');
+    draw();if(m<=100)setTimeout(step,0)};
+  setTimeout(step,0);
+}
+function runRandom(o){
+  const eA=eff(A,o.ma*(1-o.pen)),eB=eff(B,o.mb),s=Math.log(9)/Math.log(1+o.up);
+  const thrB=bestB(eB,eA,o,s,150);
+  const fa=1+o.ba,fb=1+o.bb,sc=(r,f)=>{r.runs=Float64Array.from(r.runs,v=>v*f);return r};
+  const sb=sc(simTeam(eB,eA,o.T,o.keep,s,thrB,RUNS,9000,true),fb);
+  const sims=THRS.map(t=>({t,r:sc(simTeam(eA,eB,o.T,o.keep,s,t,RUNS,1000,Math.abs(t-o.thr)<1e-9),fa)}));
+  let cur=sims.find(x=>Math.abs(x.t-o.thr)<1e-9);if(!cur){cur={t:o.thr,r:sc(simTeam(eA,eB,o.T,o.keep,s,o.thr,RUNS,1000,true),fa)}}
+  const rows=sims.map(x=>({t:x.t,win:winRate(x.r.runs,sb.runs),med:pct(x.r.runs,.5),p10:pct(x.r.runs,.1)}));
+  const best=rows.reduce((b,r)=>!b||r.win>b.win+1e-9||(Math.abs(r.win-b.win)<1e-9&&(r.p10>b.p10||(r.p10===b.p10&&r.med>b.med)))?r:b,null);
+  const sa=cur.r,win=winRate(sa.runs,sb.runs);
+  last={pA:sa.plan,pB:sb.plan,eA,eB,o,thrB,best};
+  const pctS=x=>(x*100).toFixed(x>0.995||x<0.005?1:0)+'%';
+  setBoard(pct(sa.runs,.5),pct(sb.runs,.5),
+    `Team A wins ${pctS(win)} of ${RUNS} simulated wars (${o.ma}× vs ${o.mb}×${o.pen?`, A penalised ${Math.round(o.pen*100)}%`:''}${bonusBits(o,[]).map(x=>', '+x).join('')}, upset range ${Math.round(o.up*100)}%).`,
+    `Team A only takes fights it wins at least ${Math.round(o.thr*100)}% of the time; Team B uses its best rule (${Math.round(thrB*100)}%). Login rules are not applied in random mode: lost fights are covered by whoever is next in line.`,
+    `Typical range ${fmt(pct(sa.runs,.1))}–${fmt(pct(sa.runs,.9))} · worst ${fmt(pct(sa.runs,0))} · ${sa.resets.toFixed(1)} resets on average`,
+    `Typical range ${fmt(pct(sb.runs,.1))}–${fmt(pct(sb.runs,.9))} · best ${fmt(pct(sb.runs,1))} · ${sb.resets.toFixed(1)} resets on average`,win);
+  $('safe').innerHTML='<thead><tr><th>Team A only takes fights it wins at least</th><th>A wins the war</th><th>A median</th><th>A bad day (10%)</th></tr></thead><tbody>'+
+    rows.map(r=>`<tr class="${r===best?'best':''}${Math.abs(r.t-o.thr)<1e-9?' cur':''}"><td>${Math.round(r.t*100)}%${r===best?' · safest':''}${Math.abs(r.t-o.thr)<1e-9?' · current':''}</td><td>${pctS(r.win)}</td><td>${fmt(r.med)}</td><td>${fmt(r.p10)}</td></tr>`).join('')+'</tbody>';
+  $('usebest').textContent=`Use the safest rule (${Math.round(best.t*100)}%)`;$('usebest').disabled=Math.abs(best.t-o.thr)<1e-9;
+  table($('ta'),'A',A,eA,{wins:Array.from(sa.wins),pts:Array.from(sa.pts)},'var(--a)',false,true,fa);
+  table($('tb'),'B',B,eB,{wins:Array.from(sb.wins),pts:Array.from(sb.pts)},'var(--b)',false,true,fb);
+  showPlan();
+  $('lgB').textContent=`Shaded: 10th–90th percentile · Team B fixed at ${o.mb}×`+(o.pen?`, A penalty ${Math.round(o.pen*100)}%`:'');
+  $('lgA').textContent='Team A median';$('lgBB').textContent='Team B median';
+  const my=++tok;sweep=[];let m=1;const R2=80;
+  const step=()=>{if(my!==tok)return;const t0=performance.now();
+    while(m<=100&&performance.now()-t0<30){const a=eff(A,m*(1-o.pen));
+      const ra=simTeam(a,eB,o.T,o.keep,s,o.thr,R2,1000,false).runs.map(v=>v*fa),rb=simTeam(eB,a,o.T,o.keep,s,thrB,R2,9000,false).runs.map(v=>v*fb);
+      sweep.push({m,a:pct(ra,.5),b:pct(rb,.5),a10:pct(ra,.1),a90:pct(ra,.9),b10:pct(rb,.1),b90:pct(rb,.9),w:winRate(ra,rb)});m++}
+    let safe=null;for(let i=sweep.length-1;i>=0;i--){if(sweep[i].w>=0.95)safe=sweep[i].m;else break}
+    $('cap').textContent=m<=100?`Simulating every multiplier… ${m-1} of 100`:
+      (safe&&sweep[sweep.length-1].w>=0.95?`With these settings Team A wins at least 95% of simulated wars from ${safe}× upward (${R2} simulations per multiplier, so treat it as a guide).`:'With these settings Team A never reaches a 95% chance to win within 1–100×.')+' Dashed line marks the current Team A multiplier.';
+    draw();if(m<=100)setTimeout(step,0)};
+  setTimeout(step,0);
+}
+const svg=$('chart');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const narrow=W<520,L=narrow?40:56,R=12,T=12,Bm=34,ma=+$('ma').value,rnd=last&&last.o.rnd;
+  const hi=r=>Math.max(r.a,r.b,r.a90||0,r.b90||0);
+  const cur=last?[+$('pa').textContent.replace(/,/g,''),+$('pb').textContent.replace(/,/g,'')]:[0,0];
+  const ymax=Math.max(1000,...sweep.map(hi),...cur)*1.05;
+  const x=m=>L+(m-1)/99*(W-L-R),y=v=>T+(1-v/ymax)*(H-T-Bm);
+  const path=k=>sweep.map((r,i)=>(i?'L':'M')+x(r.m).toFixed(1)+' '+y(r[k]).toFixed(1)).join('');
+  const band=(lo,hi2,col)=>sweep.length>1?`<path d="${sweep.map((r,i)=>(i?'L':'M')+x(r.m).toFixed(1)+' '+y(r[hi2]).toFixed(1)).join('')}${sweep.slice().reverse().map(r=>'L'+x(r.m).toFixed(1)+' '+y(r[lo]).toFixed(1)).join('')}Z" fill="${col}" fill-opacity=".16" stroke="none"/>`:'';
+  const st=ymax>4000?2000:ymax>2000?1000:500;let g='';
+  for(let v=0;v<=ymax;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${narrow&&v>=1000?(v/1000)+'k':fmt(v)}</text>`;
+  for(const m of (narrow?[1,50,100]:[1,10,20,30,40,50,60,70,80,90,100]))g+=`<text x="${x(m)}" y="${H-12}" text-anchor="middle" font-size="12" fill="var(--mute)">${m}×</text>`;
+  let dots='';if(last)dots=`<circle cx="${x(ma)}" cy="${y(cur[0])}" r="5" fill="var(--a)"/><circle cx="${x(ma)}" cy="${y(cur[1])}" r="5" fill="var(--b)"/>`;
+  svg.innerHTML=g+(rnd?band('b10','b90','var(--b)')+band('a10','a90','var(--a)'):'')+`<line x1="${x(ma)}" x2="${x(ma)}" y1="${T}" y2="${H-Bm}" stroke="var(--ink)" stroke-dasharray="4 4"/>`+
+   (sweep.length>1?`<path d="${path('b')}" fill="none" stroke="var(--b)" stroke-width="2.5"/><path d="${path('a')}" fill="none" stroke="var(--a)" stroke-width="2.5"/>`:'')+dots;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+let deb=0;const later=()=>{clearTimeout(deb);deb=setTimeout(run,60)};
+function link(r,n,lo,hi){$(r).addEventListener('input',()=>{$(n).value=$(r).value;later()});$(n).addEventListener('change',()=>{const v=Math.min(hi,Math.max(lo,Math.round(+$(n).value||lo)));$(n).value=v;$(r).value=v;later()})}
+link('ba','ban',0,40);link('bb','bbn',0,40);link('ma','man',1,100);link('mb','mbn',1,100);link('pen','penn',0,50);link('up','upn',5,100);link('thr','thrn',50,95);
+$('rnd').addEventListener('change',()=>{$('rhint').hidden=$('rnd').checked;later()});
+$('usebest').addEventListener('click',()=>{if(!last||!last.best)return;const v=Math.round(last.best.t*100);$('thr').value=v;$('thrn').value=v;later()});
+for(const id of['tk','kp','tie','lg','mf'])$(id).addEventListener('change',later);
+$('who').addEventListener('change',showPlan);$('view').addEventListener('change',showPlan);$('sqmax').addEventListener('change',showPlan);
+$('ta').addEventListener('change',e=>{const t=e.target;if(t.matches('select[data-j]')){LA[+t.dataset.j]=t.value;later()}});
+const KEY='spqr-team-fight-roster-v1';
+const dec=x=>String(x).replace('.',',');
+function syncText(){const n=Math.max(A.length,B.length),rows=[];for(let i=0;i<n;i++)rows.push((A[i]!==undefined?dec(A[i]):'')+'\t'+(B[i]!==undefined?dec(B[i]):''));$('data').value=rows.join('\n')}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({A,B,LA}))}catch(e){}}
+let refocus=null;
+function setTeam(t,vals,las){
+  if(t==='A'){const pairs=vals.map((v,i)=>({v,l:las?las[i]:''})).sort((x,y)=>y.v-x.v);A=pairs.map(x=>x.v);LA=pairs.map(x=>x.l??'')}
+  else B=vals.slice().sort((x,y)=>y-x);
+  syncText();save();later();
+}
+const msg=t=>{$('emsg').textContent=t};
+for(const id of ['ta','tb']){
+  $(id).addEventListener('change',e=>{const t=e.target;if(!t.matches('input.pw'))return;
+    const v=parseFloat(t.value.trim().replace(',','.')),team=t.dataset.t,j=+t.dataset.j,arr=team==='A'?A:B;
+    if(!(v>0)){t.value=String(arr[j]);msg('Power must be a number above 0.');return}
+    const vals=arr.slice();vals[j]=v;msg(`${team}${j+1} set to ${v.toLocaleString('en-US')}.`);setTeam(team,vals,team==='A'?LA.slice():null)});
+  $(id).addEventListener('click',e=>{const t=e.target.closest('button.rm');if(!t)return;const team=t.dataset.t,j=+t.dataset.j,arr=team==='A'?A:B;
+    if(arr.length<=1){msg('Each team needs at least one player.');return}
+    const vals=arr.filter((_,i)=>i!==j),las=team==='A'?LA.filter((_,i)=>i!==j):null;msg(`Removed ${team}${j+1} (${arr[j].toLocaleString('en-US')}).`);setTeam(team,vals,las)});
+  $(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.pw'))e.target.blur()});
+}
+for(const team of ['A','B'])$('add'+team).addEventListener('click',()=>{const arr=team==='A'?A:B,v=arr.length?arr[arr.length-1]:1;
+  refocus={t:team,j:arr.length};msg(`Added ${team}${arr.length+1} with power ${v.toLocaleString('en-US')}; type its real power.`);setTeam(team,arr.concat([v]),team==='A'?LA.concat(['']):null)});
+$('reset').addEventListener('click',()=>{[A,B]=parse(RAW);LA=[];try{localStorage.removeItem(KEY)}catch(e){}syncText();msg('Back to the original numbers.');later()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('data').value);msg('Copied both columns; paste them into a spreadsheet or back into this page.')}catch(e){msg('Copy was blocked here; open "Paste your own two columns" below and copy from there.')}});
+/* keep focus in the power inputs across re-renders */
+const _run=run;run=function(){const ae=document.activeElement;const keep=refocus||(ae&&ae.matches&&ae.matches('input.pw')?{t:ae.dataset.t,j:+ae.dataset.j}:null);refocus=null;
+  _run();if(keep){const el=document.querySelector(`input.pw[data-t="${keep.t}"][data-j="${keep.j}"]`);if(el){el.focus();el.select&&el.select()}}};
+$('apply').addEventListener('click',()=>{const[a,b]=parse($('data').value);if(!a.length||!b.length){$('msg').textContent='Need at least one number in each column.';return}A=a;B=b;LA=[];save();$('msg').textContent=`Loaded ${a.length} vs ${b.length} players.`;later()});
+[A,B]=parse(RAW);
+try{const st=JSON.parse(localStorage.getItem(KEY)||'null');if(st&&Array.isArray(st.A)&&Array.isArray(st.B)&&st.A.length&&st.B.length&&st.A.every(x=>typeof x==='number'&&x>0)&&st.B.every(x=>typeof x==='number'&&x>0)){A=st.A;B=st.B;LA=Array.isArray(st.LA)?st.LA.map(x=>typeof x==='string'?x:''):[];msg('Using the numbers you edited last time.')}}catch(e){}
+syncText();run();
+}
+</script>
+</body></html>
