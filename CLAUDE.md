@@ -19,6 +19,7 @@ mission-helper/index.html      PLAIN + committed — NOT encrypted, edit in plac
 warledger/index.html           PLAIN + committed — NOT encrypted, edit in place
 read/index.html                PLAIN + committed — NOT encrypted, edit in place
 ascension/index.html           PLAIN + committed — NOT encrypted, edit in place
+team-fight/index.html          PLAIN + committed — NOT encrypted, edit in place
 ```
 
 `resources/` is currently the **only** panel behind the access key. Everything else was
@@ -37,8 +38,8 @@ destination sheet, edit the URL in `src/resource-sheet.html`, then `npm run buil
 
 ### Most panels are deliberately unprotected — they bypass `src/` and `build.mjs` entirely
 
-Not every tool needs the access key — `read/`, `mission-helper/`, `warledger/`, and `ascension/`
-all hold nothing sensitive (game-math calculators, an OCR reader), so they're committed as **plain,
+Not every tool needs the access key — `read/`, `mission-helper/`, `warledger/`, `ascension/`, and
+`team-fight/` all hold nothing sensitive (game-math calculators, an OCR reader), so they're committed as **plain,
 readable HTML directly under their own subdirectory** — no `src/` entry, no `build.mjs` entry, no
 encryption step. Edit `<name>/index.html` in place; there is nothing to rebuild.
 
