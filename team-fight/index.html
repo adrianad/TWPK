@@ -86,7 +86,7 @@ button{font:600 16px Barlow;min-height:44px;padding:0 18px;border-radius:8px;bor
 </div>
 <div class="band">
   <div class="ctrl">
-    <div class="box a"><label for="ma">Team A multiplier</label><div class="row"><input type="range" id="ma" min="1" max="100" value="50"><input type="number" id="man" min="1" max="100" value="50" aria-label="Team A multiplier value"></div>
+    <div class="box a"><label for="ma">Team A multiplier</label><div class="row"><input type="range" id="ma" min="1" max="100" value="100"><input type="number" id="man" min="1" max="100" value="100" aria-label="Team A multiplier value"></div>
       <label for="ba" style="margin-top:10px">Team A points bonus (%)</label><div class="row"><input type="range" id="ba" min="0" max="40" value="0"><input type="number" id="ban" min="0" max="40" value="0" aria-label="Team A points bonus"></div></div>
     <div class="box b"><label for="mb">Team B multiplier</label><div class="row"><input type="range" id="mb" min="1" max="100" value="100"><input type="number" id="mbn" min="1" max="100" value="100" aria-label="Team B multiplier value"></div>
       <label for="bb" style="margin-top:10px">Team B points bonus (%)</label><div class="row"><input type="range" id="bb" min="0" max="40" value="0"><input type="number" id="bbn" min="0" max="40" value="0" aria-label="Team B points bonus"></div></div>
@@ -130,56 +130,56 @@ button{font:600 16px Barlow;min-height:44px;padding:0 18px;border-radius:8px;bor
 </div>
 <script>
 {
-const RAW=`50.8	47.3
-70.7	65.4
-59.2	41
-840	65.3
-589	59.2
-542	27.7
-128	389000
-126	78000
-119	1720
-108	57.1
-104	48.9
-99.3	342
-93.7	98.2
-93	72.5
-89	59.8
-82.6	50.4
-82.4	46.1
-78.4	41.6
-68.5	104
-67.2	76.7
-63.3	67.9
-61.2	63.2
-60.3	60
-58.6	58
-56.6	53.5
-56.1	52.7
-55.6	52.3
-54.4	50.5
-49.7	47.1
-46.6	45.3
-43.3	42.1
-38.3	35.1
-37.2	32.9
-37	31.7
-33.3	30.3
-32.7	28.9
-32.1	28.5
-31.7	27.7
-30.5	27.4
-30	24.5
-27.4	22.4
-26.8	21.5
-26.5	14.7
-24.7	13.9
-24.1	11.5
-37.9	9.55
-65.3	8.68
-42.1	8.29
-40.9	2.78
-22.2	0.3`;
+const RAW=`836	441000
+589	85000
+542	1710
+128	351
+119	98.4
+118	86.2
+117	83.9
+105	81
+100	74.6
+93.3	73.9
+93.1	73.5
+84	72.5
+83.8	69.1
+83.5	68.8
+82.4	67.8
+80.3	66.5
+79.6	62.7
+78.9	61.9
+78.6	61.3
+78.5	61.2
+73.5	59
+72	58.6
+70.8	58
+67.2	58
+66	53.7
+63.3	52.8
+62.3	52.7
+60.3	52.3
+59.5	47.8
+59.1	44.3
+54.9	41.3
+50.3	39.8
+49.8	39.5
+49	39.5
+47.9	38.7
+47.2	34.2
+44.6	32.9
+43.8	32.8
+43.6	32.7
+42.1	31.9
+41.5	29.4
+41.5	24.5
+36.6	21.8
+33.3	17.8
+32.7	16.4
+30.5	13.8
+30.3	9.74
+28.9	8.56
+26.7	5.01
+26.5	0.0563`;
 const $=id=>document.getElementById(id);
 let A=[],B=[];
 function parse(txt){const a=[],b=[];for(const line of txt.split(/\r?\n/)){if(!line.trim())continue;const c=line.split(/\t|;/);const x=parseFloat((c[0]||'').trim().replace(',','.')),y=parseFloat((c[1]||'').trim().replace(',','.'));if(!isNaN(x))a.push(x);if(!isNaN(y))b.push(y)}return[a.sort((p,q)=>q-p),b.sort((p,q)=>q-p)]}
@@ -520,7 +520,7 @@ $('usebest').addEventListener('click',()=>{if(!last||!last.best)return;const v=M
 for(const id of['tk','kp','tie','lg','mf'])$(id).addEventListener('change',later);
 $('who').addEventListener('change',showPlan);$('view').addEventListener('change',showPlan);$('sqmax').addEventListener('change',showPlan);
 $('ta').addEventListener('change',e=>{const t=e.target;if(t.matches('select[data-j]')){LA[+t.dataset.j]=t.value;later()}});
-const KEY='team-fight-roster-v2';
+const KEY='team-fight-roster-v3';
 const dec=x=>String(x).replace('.',',');
 function syncText(){const n=Math.max(A.length,B.length),rows=[];for(let i=0;i<n;i++)rows.push((A[i]!==undefined?dec(A[i]):'')+'\t'+(B[i]!==undefined?dec(B[i]):''));$('data').value=rows.join('\n')}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({A,B,LA}))}catch(e){}}
